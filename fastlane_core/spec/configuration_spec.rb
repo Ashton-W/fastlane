@@ -693,6 +693,50 @@ describe FastlaneCore do
             expect(@config[:cert_name]).to eq("production_default")
           end
 
+          describe "with positional default (Hash#fetch style)" do
+            it "returns the value when it exists, ignoring the positional default" do
+              expect(@config.fetch(:cert_name, "ignored_default")).to eq("asdf")
+            end
+
+            it "returns the positional default when the value is nil and option is optional" do
+              @config.set(:cert_name, nil)
+              allow(@config.option_for_key(:cert_name)).to receive(:default_value).and_return(nil)
+              expect(@config.fetch(:cert_name, "my_fallback", ask: false)).to eq("my_fallback")
+            end
+
+            it "returns nil as a positional default" do
+              @config.set(:cert_name, nil)
+              allow(@config.option_for_key(:cert_name)).to receive(:default_value).and_return(nil)
+              expect(@config.fetch(:cert_name, nil, ask: false)).to be_nil
+            end
+          end
+
+          describe "with block default (Hash#fetch style)" do
+            it "returns the value when it exists, not calling the block" do
+              block_called = false
+              result = @config.fetch(:cert_name) {
+                block_called = true
+                "block_fallback"
+              }
+              expect(result).to eq("asdf")
+              expect(block_called).to be(false)
+            end
+
+            it "returns the block result when the value is nil and option is optional" do
+              @config.set(:cert_name, nil)
+              allow(@config.option_for_key(:cert_name)).to receive(:default_value).and_return(nil)
+              result = @config.fetch(:cert_name, ask: false) { "block_fallback" }
+              expect(result).to eq("block_fallback")
+            end
+
+            it "prefers the block over a positional default" do
+              @config.set(:cert_name, nil)
+              allow(@config.option_for_key(:cert_name)).to receive(:default_value).and_return(nil)
+              result = @config.fetch(:cert_name, "positional_default", ask: false) { "block_fallback" }
+              expect(result).to eq("block_fallback")
+            end
+          end
+
           describe "auto converting the value after asking the user for one" do
             before(:each) do
               allow(FastlaneCore::Helper).to receive(:test?).and_return(false)

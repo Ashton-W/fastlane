@@ -207,11 +207,17 @@ module FastlaneCore
     # @!group Actually using the class
     #####################################################
 
+    NOT_PROVIDED = Object.new.freeze
+    private_constant :NOT_PROVIDED
+
     # Returns the value for a certain key. fastlane_core tries to fetch the value from different sources
     # if 'ask' is true and the value is not present, the user will be prompted to provide a value if optional
     # if 'force_ask' is true, the option is not required to be optional to ask
+    # An optional default can be provided as a positional arg or block (like Hash#fetch):
+    #   config.fetch(:key, "fallback")
+    #   config.fetch(:key) { "fallback" }
     # rubocop:disable Metrics/PerceivedComplexity
-    def fetch(key, ask: true, force_ask: false)
+    def fetch(key, default = NOT_PROVIDED, ask: true, force_ask: false, &block)
       UI.crash!("Key '#{key}' must be a symbol. Example :#{key}") unless key.kind_of?(Symbol)
 
       option = verify_options_key!(key)
@@ -229,6 +235,11 @@ module FastlaneCore
 
       value = option.auto_convert_value(value)
       value = nil if value.nil? && !option.string? # by default boolean flags are false
+
+      if value.nil? && (block || !default.equal?(NOT_PROVIDED))
+        return block ? yield : default
+      end
+
       return value unless value.nil? && (!option.optional || force_ask) && ask
 
       # fallback to asking
